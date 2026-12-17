@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>TrustCore · Reverse Engineering Lab</title>
+<style>
+:root{color-scheme:dark;--base:#0c141b;--panel:#131f29;--line:#31414e;--muted:#a9bdca;--amber:#ffc08c;--mint:#9aecd2;--ink:#f4f6f7;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 70% 8%,#142c3270,transparent 58%),var(--base);font:16px/1.5 system-ui,sans-serif;color:var(--ink);min-height:100vh}
+main{width:min(1150px,94%);margin:auto;padding:0 12px 32px}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.between{justify-content:space-between}
+.brand{color:var(--amber);font-size:15px;letter-spacing:.14em;font-weight:750}
+header{border-bottom:1px solid var(--line);padding:19px 0}
+header .row{gap:16px}
+small,.small{font-size:13px;color:var(--muted)}
+.offline{display:flex;align-items:center;gap:7px}
+.offline:before{content:'';height:7px;width:7px;background:var(--mint);border-radius:50%}
+button,input,select{font:inherit}
+button,select{cursor:pointer;background:#192934;border:1px solid #425766;color:var(--ink);border-radius:8px;font-size:14px;font-weight:600;min-height:40px;padding:8px 14px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #eee;outline-offset:3px}
+button:hover:not(:disabled),select:hover{border-color:var(--amber)}
+button:disabled{opacity:.42;cursor:default}
+button[aria-pressed=true]{color:#1f1b1b;background:var(--amber);border-color:var(--amber)}
+#lang{padding:5px 12px;min-height:34px}
+.intro{padding:28px 0 22px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(29px,4.2vw,49px);line-height:1.13;letter-spacing:-.042em;margin:7px 0 10px}
+h2{font-size:20px;letter-spacing:-.025em}
+.kicker,.label{font-size:12px;text-transform:uppercase;letter-spacing:.13em;font-weight:750}
+.kicker{color:var(--amber)}
+.label{color:var(--muted)}
+p{color:#bfd0da}
+#examples{gap:7px}
+#examples button{font:600 16px var(--mono);min-width:52px;padding:9px 13px}
+.layout{display:grid;grid-template-columns:1.16fr 1fr;gap:18px;align-items:start}
+.panel{padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--panel);min-width:0}
+.head{margin-bottom:18px}
+#chips{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0 18px}
+#chips button{font:650 16px var(--mono);padding:9px 12px}
+#chips button:not([aria-pressed=true]){color:var(--amber)}
+.steps{display:grid;gap:5px}
+.step{display:grid;grid-template-columns:25px minmax(100px,.88fr) 1.3fr;gap:8px;text-align:left;width:100%;padding:11px 12px;align-items:center;font:14px var(--mono);background:#101a23;border:1px solid transparent;letter-spacing:-.025em}
+.step .idx{color:#8ba3b4}
+.step .ins{color:var(--amber)}
+.step .stack{color:#d5e0e9;white-space:normal;overflow-wrap:anywhere;line-height:1.42}
+.step[aria-current=step]{background:#263a3f;border-color:#70a396}
+.step[aria-current=step] .stack{color:var(--mint)}
+.labels{margin:2px 0 8px;padding:0 12px;display:grid;grid-template-columns:25px minmax(100px,.88fr) 1.3fr;gap:8px}
+.labels span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.stepnav{margin:15px 0 12px}
+.stepnav .row{gap:6px}
+.stepnav button{min-width:43px;padding:6px 12px;font-size:18px}
+#explain{min-height:44px;font-size:14px;color:#c0d0da}
+aside.panel{background:linear-gradient(164deg,#173036,#14212a 70%);border-color:#35505a}
+.solution{position:relative;overflow:hidden;padding:18px;margin:12px 0 16px;border:1px solid #34595a;border-radius:12px;background-color:#0c1e24;background-image:radial-gradient(#294145 1px,transparent 1px);background-size:16px 16px}
+#formula{display:block;color:var(--mint);font:600 clamp(21px,2.1vw,30px)/1.45 var(--mono);letter-spacing:-.04em;padding:12px 0 3px;overflow-wrap:anywhere}
+#verified{font:600 13px var(--mono);color:var(--mint)}
+#xval{color:var(--amber);font:700 19px var(--mono)}
+input[type=range]{width:100%;margin:12px 0 6px;accent-color:var(--amber);cursor:pointer}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 14px}
+.num{padding:12px 15px;border-radius:10px;background:#0f1b23;border:1px solid #34505b}
+.num b{display:block;font:600 26px var(--mono);margin-top:5px}
+.num:nth-child(2) b{color:var(--mint)}
+#bars{display:flex;gap:3px;margin:9px 0}
+#bars span{flex:1;background:#68c3a9;height:12px;border-radius:2px}
+#bars .fail{background:#ff776c}
+#bars span.here{outline:2px solid white;outline-offset:2px}
+.info{line-height:1.4;margin-top:8px}
+#download{background:var(--mint);color:#08231e;border:0;padding:11px 18px}
+#download:hover{background:#b4fae5}
+.compare{margin-top:18px}
+.diffgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:17px 0 14px}
+.variant{padding:14px 16px;background:#0e1a22;border-radius:10px;display:flex;align-items:center;gap:14px;min-width:0;flex-wrap:wrap}
+.variant code{font:16px var(--mono);color:var(--amber);overflow-wrap:anywhere}
+.variant strong{margin-left:auto;font:650 20px var(--mono)}
+.key{font:600 13px var(--mono);color:var(--muted)}
+#differences{font-size:15px;color:var(--ink)}
+.panel details{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+summary{cursor:pointer;color:var(--muted);font-size:14px}
+#fullbytes{display:block;white-space:normal;color:var(--amber);font:14px/1.7 var(--mono);padding-top:12px}
+footer{padding:20px 2px 0}
+footer p{max-width:730px}
+[hidden]{display:none!important}
+@media(max-width:890px){.layout{grid-template-columns:1fr}.intro{gap:18px}.diffgrid{grid-template-columns:1fr}#explain{min-height:0}main{max-width:660px}.panel{padding:17px}.intro p{font-size:15px}header .row{gap:9px}}
+@media(max-width:480px){main{width:100%;padding-inline:13px}.brand{font-size:13px}.brand svg{width:23px}.offline{font-size:12px}#lang{padding-inline:10px}.panel{padding:14px}h2{font-size:18px}.labels,.step{grid-template-columns:19px 101px 1fr;gap:5px;padding-inline:6px}.step{font-size:13px}#chips{gap:5px}#chips button{padding-inline:8px;font-size:14px}.label{letter-spacing:.07em;font-size:11px}.row{gap:9px}#download{width:100%}.solution{padding:12px}.num{padding:10px}.nums{gap:7px}.intro{padding-top:23px}.variant{gap:10px;padding:12px}.variant code{font-size:14px}}
+</style>
+</head>
+<body>
+<main>
+<header class="row between">
+  <div class="brand row"><svg width="30" height="32" viewBox="0 0 36 36" aria-hidden="true"><path d="M1 10l17-9 17 9-17 9zM1 18l17 9 17-9m-34 8 17 9 17-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>TRUSTCORE</div>
+  <div class="row"><small class="offline" data-i="offline">Runs offline</small><button id="lang" type="button" lang="fi">FI</button></div>
+</header>
+<section class="intro row between">
+  <div><div class="kicker">Reverse Engineering Lab · v0.1.0</div>
+  <h1 data-i="title">What do these bytes do?</h1>
+  <p data-i="subtitle">Follow the instructions of a small WebAssembly function and test the formula you recover.</p></div>
+  <div><div class="label" data-i="sample">Example</div><div class="row" id="examples" role="group" aria-label="Example">
+    <button type="button" data-n="0">01</button><button type="button" data-n="1">02</button><button type="button" data-n="2">03</button>
+  </div></div>
+</section>
+<noscript>Enable JavaScript in a local browser to use this offline demo.</noscript>
+<p id="error" role="alert" hidden></p>
+<div id="lab" hidden>
+<div class="layout">
+  <section class="panel">
+    <div class="head row between"><h2 data-i="trace">Instruction trace</h2><small id="bytes"></small></div>
+    <div class="row" id="chips"></div>
+    <div class="labels"><span>#</span><span data-i="instruction">Instruction</span><span data-i="stack">Stack after step</span></div>
+    <div class="steps" id="steps"></div>
+    <div class="row between stepnav">
+      <small id="counter"></small>
+      <div class="row">
+        <button id="first" type="button" aria-label="First step">↤</button>
+        <button id="previous" type="button" aria-label="Previous step">←</button>
+        <button id="next" type="button" aria-label="Next step">→</button>
+        <button id="last" type="button" aria-label="Last step">↦</button>
+      </div>
+    </div>
+    <p id="explain" aria-live="polite"></p>
+    <details><summary data-i="module">See the complete module</summary><code id="fullbytes"></code></details>
+  </section>
+  <aside class="panel">
+    <div class="head row between"><h2 data-i="result">Recovered formula</h2><span id="verified"></span></div>
+    <div class="solution"><span class="label" data-i="expr">Equivalent expression</span><code id="formula"></code></div>
+    <label class="row between" for="x"><span class="label" data-i="input">Change the input</span><output id="xval" for="x"></output></label>
+    <input type="range" min="-16" max="16" value="5" step="1" id="x">
+    <div class="row between small"><span>−16</span><span>0</span><span>16</span></div>
+    <div class="nums">
+      <div class="num"><span class="small" data-i="original">Original Wasm</span><b id="a"></b></div>
+      <div class="num"><span class="small" data-i="recovered">Reconstructed</span><b id="b"></b></div>
+    </div>
+    <div id="checklabel" class="small" aria-live="polite"></div><div id="bars" aria-hidden="true"></div>
+    <p class="small info" data-i="check">Each bar compares both results for one integer. The outline marks your input.</p>
+  </aside>
+</div>
+<section class="panel compare">
+  <div class="row between">
+    <h2 data-i="compare">Compare two functions</h2>
+    <div class="row"><label for="other" class="small" data-i="second">Compare with</label><select id="other"></select></div>
+  </div>
+  <div class="diffgrid">
+    <div class="variant"><span class="key" id="ix1"></span><code id="v1"></code><strong id="r1"></strong></div>
+    <div class="variant"><span class="key" id="ix2"></span><code id="v2"></code><strong id="r2"></strong></div>
+  </div>
+  <div class="row between">
+    <p id="differences" aria-live="polite"></p>
+    <button id="download" type="button" data-i="save">Download results · JSON</button>
+  </div>
+</section>
+</div>
+<footer class="row between">
+  <p class="small" data-i="limit">Three built-in examples only. The formula describes the calculation. Original variable names, comments and formatting are unknown.</p>
+  <small>© 2026 TrustCore AI Systems Oy</small>
+</footer>
+</main>
+<script id="core">
+'use strict';
+// Each fixture is a complete, purpose-built Wasm module. Its only export
+// is f(i32) -> i32. No imports, memory, custom sections, start or calls.
+const examples = [
+  '0061736d0100000001060160017f017f03020100070501016600000a0c010a00200041036c41076a0b',
+  '0061736d0100000001060160017f017f03020100070501016600000a0c010a002000200041026b6c0b',
+  '0061736d0100000001060160017f017f03020100070501016600000a0f010d004120200041026c41056a6b0b'
+];
+
+const operators = new Map([
+  [0x6a, ['i32.add', '+', (a,b) => (a+b)|0]],
+  [0x6b, ['i32.sub', '−', (a,b) => (a-b)|0]],
+  [0x6c, ['i32.mul', '×', Math.imul]]
+]);
+const hex = n => n.toString(16).padStart(2, '0').toUpperCase();
+function expression(node) {
+  if (node.type === 'x') return 'x';
+  if (node.type === 'n') return String(node.value);
+  const show = child => child.type === 'op' ? '(' + expression(child) + ')' : expression(child);
+  return show(node.left) + ' ' + node.sign + ' ' + show(node.right);
+}
+function valueOfNode(node, x) {
+  if (node.type === 'x') return x | 0;
+  if (node.type === 'n') return node.value;
+  return node.fn(valueOfNode(node.left,x), valueOfNode(node.right,x));
+}
+
+// Read the single function from the bundled bytes. The fixed prefix and
+// one-byte lengths belong to the three examples, not to arbitrary modules.
+function decode(bytes) {
+  const prefix = '0061736d0100000001060160017f017f03020100070501016600000a';
+  if (bytes.length > 64 || bytes.length < 36 ||
+      Array.from(bytes.slice(0,28), hex).join('').toLowerCase() !== prefix ||
+      bytes[28] !== bytes.length - 29 || bytes[29] !== 1 ||
+      bytes[30] !== bytes.length - 31 || bytes[31] !== 0 ||
+      bytes[bytes.length - 1] !== 0x0b) throw Error('Unsupported example structure');
+  const stack = [], steps = [];
+  let pos = 32;
+  while (pos < bytes.length - 1) {
+    const start = pos, code = bytes[pos++];
+    let name;
+    if (code === 0x20 || code === 0x41) {
+      if (pos >= bytes.length - 1) throw Error('Incomplete operand');
+      const arg = bytes[pos++];
+      if (code === 0x20) {
+        if (arg !== 0) throw Error('Expected the only input');
+        name = 'local.get 0';
+        stack.push({type:'x'});
+      } else {
+        if (arg > 63) throw Error('Expected a small nonnegative constant');
+        name = 'i32.const ' + arg;
+        stack.push({type:'n', value:arg});
+      }
+    } else {
+      const op = operators.get(code);
+      if (!op || stack.length < 2) throw Error('Unsupported instruction or missing input');
+      const right = stack.pop(), left = stack.pop();
+      stack.push({type:'op', sign:op[1], fn:op[2], left, right});
+      name = op[0];
+    }
+    const raw = Array.from(bytes.slice(start,pos), hex).join(' ');
+    steps.push({raw, name, stack:stack.map(expression)});
+  }
+  if (stack.length !== 1) throw Error('Expected one result');
+  return {steps, tree:stack[0], formula:expression(stack[0])};
+}
+function loadExample(index) {
+  if (!Number.isInteger(index) || index < 0 || index >= examples.length) throw Error('Unknown example');
+  const bytes = Uint8Array.from(examples[index].match(/../g), pair => parseInt(pair,16));
+  const decoded = decode(bytes);
+  const original = new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports.f;
+  const recovered = x => valueOfNode(decoded.tree,x);
+  const checks = Array.from({length:33}, (_,i) => original(i-16) === recovered(i-16));
+  return {...decoded, original, recovered, checks, bytes};
+}
+
+// Only the three fixed examples can run. Compare two bundled modules on the
+// same inputs, and keep original/recovered results separate in the export.
+function reportFor(index, other) {
+  const a = loadExample(index), b = loadExample(other);
+  const rows = Array.from({length:33}, (_,i) => {
+    const x=i-16;
+    return {x, a:a.original(x), recoveredA:a.recovered(x), b:b.original(x), recoveredB:b.recovered(x)};
+  });
+  const describe = (m,n) => ({
+    example:n+1, formula:m.formula, bytes:Array.from(m.bytes,hex).join(' '),
+    steps:m.steps, matches:m.checks.filter(Boolean).length
+  });
+  return {format:'trustcore-wasm-examples/1', version:'0.1.0', inputs:'integers from -16 to 16',
+    first:describe(a,index), second:describe(b,other), count:rows.length,
+    differences:rows.filter(r => r.a !== r.b).length,
+    verified:rows.every(r => r.a===r.recoveredA && r.b===r.recoveredB), rows};
+}
+</script>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const text=(id,value)=>{byId(id).textContent=value};
+const pad=n=>String(n+1).padStart(2,'0');
+const fi={
+  offline:'Toimii offline',title:'Mitä nämä tavut tekevät?',
+  subtitle:'Seuraa pienen WebAssembly-funktion käskyjä ja kokeile, toimiiko palautettu kaava.',
+  sample:'Esimerkki',trace:'Käskyt vaiheittain',instruction:'Käsky',stack:'Pino käskyn jälkeen',
+  module:'Näytä koko moduuli',result:'Palautettu kaava',expr:'Vastaava lauseke',
+  input:'Vaihda syötettä',original:'Alkuperäinen Wasm',recovered:'Palautettu kaava',
+  check:'Jokainen palkki vertaa kahta tulosta yhdellä kokonaisluvulla. Kehys osoittaa valitsemasi syötteen.',
+  compare:'Vertaile kahta funktiota',second:'Vertaa esimerkkiin',save:'Lataa tulokset · JSON',
+  limit:'Vain kolme mukana tulevaa esimerkkiä. Kaava kuvaa laskutoimituksen. Alkuperäiset muuttujanimet, kommentit ja muotoilu jäävät tuntemattomiksi.'
+};
+const translated=[...document.querySelectorAll('[data-i]')].map(e=>[e,e.textContent]);
+let finnish=false,index=0,other=1,step=0,current,pair;
+const local=(en,fi)=>finnish?fi:en;
+function describe(name) {
+  const num=name.split(' ')[1];
+  if (name==='local.get 0') return local('Put the input x on the stack. Each use of x adds another copy.', 'Aseta syöte x pinoon. Jokainen käyttökerta lisää uuden kopion.');
+  if (name.startsWith('i32.const')) return local('Put the constant '+num+' on the stack. It stays the same when you move the slider.', 'Aseta vakio '+num+' pinoon. Sen arvo ei muutu, kun liikutat säädintä.');
+  if (name==='i32.sub') return local('Subtract the top value from the one below it. Push the difference back onto the stack.', 'Vähennä ylin arvo sen alla olevasta arvosta. Laita erotus takaisin pinoon.');
+  if (name==='i32.mul') return local('Multiply the top two values and replace them with their product.', 'Kerro pinon kaksi ylintä arvoa keskenään ja korvaa ne tulolla.');
+  return local('Add the top two values and replace them with their sum.', 'Laske pinon kaksi ylintä arvoa yhteen ja korvaa ne summalla.');
+}
+function selectStep(n) {
+  const last=current.steps.length-1;
+  step=Math.min(last,Math.max(0,n));
+  [...byId('chips').children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i===step)));
+  [...byId('steps').children].forEach((el,i)=>el.setAttribute('aria-current',i===step?'step':'false'));
+  text('counter',local('Step ','Vaihe ')+(step+1)+' / '+(last+1));
+  text('explain',describe(current.steps[step].name));
+  byId('first').disabled=byId('previous').disabled=step===0;
+  byId('last').disabled=byId('next').disabled=step===last;
+}
+function updateX() {
+  const x=Number(byId('x').value);
+  const a=current.original(x),b=current.recovered(x),second=pair.rows[x+16].b;
+  text('xval','x = '+x);text('a',a);text('b',b);text('r1',a);text('r2',second);
+  text('checklabel',local('Results for x = '+x+(a===b?' match.':' differ.'),'Syötteellä x = '+x+(a===b?' tulokset täsmäävät.':' tulokset eroavat.')));
+  [...byId('bars').children].forEach((el,i)=>el.classList.toggle('here',i===x+16));
+  const n=pair.differences;
+  text('differences',local('The two functions differ on '+n+' of 33 inputs.', 'Funktioiden tulokset eroavat '+n+' syötteellä 33:sta.'));
+}
+function compare() {
+  pair=reportFor(index,other);
+  text('ix1',pad(index));text('ix2',pad(other));
+  text('v1',current.formula);text('v2',pair.second.formula);
+  updateX();
+}
+function render() {
+  current=loadExample(index);
+  document.documentElement.lang=finnish?'fi':'en';
+  translated.forEach(([e,en])=>{e.textContent=local(en,fi[e.dataset.i])});
+  text('lang',local('FI','EN'));byId('lang').lang=local('fi','en');
+  byId('lang').title=local('Suomeksi','English');
+  for(const [id,en,fin] of [['first','First step','Ensimmäinen vaihe'],['previous','Previous step','Edellinen vaihe'],['next','Next step','Seuraava vaihe'],['last','Last step','Viimeinen vaihe']]){
+    byId(id).setAttribute('aria-label',local(en,fin));byId(id).title=local(en,fin);
+  }
+  byId('examples').setAttribute('aria-label',local('Example','Esimerkki'));
+  byId('other').replaceChildren();
+  [...byId('examples').children].forEach((el,i)=>{
+    el.setAttribute('aria-pressed',String(i===index));
+    if(i!==index)byId('other').add(new Option(local('Example ','Esimerkki ')+pad(i),String(i)));
+  });
+  byId('other').value=String(other);
+  text('fullbytes',Array.from(current.bytes,hex).join(' '));
+  text('bytes',(current.bytes.length-33)+local(' instruction bytes',' käskytavua'));
+  byId('chips').replaceChildren();byId('steps').replaceChildren();
+  current.steps.forEach((s,i)=>{
+    const chip=document.createElement('button'),row=document.createElement('button');
+    chip.type=row.type='button';chip.textContent=s.raw;chip.title=s.name;
+    chip.setAttribute('aria-label',s.raw+' · '+s.name);
+    row.className='step';
+    for(const [cls,t] of [['idx',pad(i)],['ins',s.name],['stack',s.stack.join('  |  ')]]){
+      const el=document.createElement('span');el.className=cls;el.textContent=t;row.append(el);
+    }
+    chip.onclick=row.onclick=()=>selectStep(i);
+    byId('chips').append(chip);byId('steps').append(row);
+  });
+  selectStep(step);
+  text('formula',current.formula);
+  text('verified',current.checks.filter(Boolean).length+'/33 '+local('match','täsmää'));
+  byId('bars').replaceChildren(...current.checks.map((ok,i)=>{
+    const bar=document.createElement('span');bar.title='x = '+(i-16);bar.classList.toggle('fail',!ok);return bar;
+  }));
+  compare();
+}
+byId('examples').onclick=e=>{
+  if(!e.target.hasAttribute('data-n'))return;
+  const n=Number(e.target.dataset.n);
+  if(n===index)return;
+  if(n===other)other=index;
+  index=n;step=0;render();
+};
+byId('other').onchange=e=>{other=Number(e.target.value);compare()};
+byId('lang').onclick=()=>{finnish=!finnish;render()};
+byId('x').oninput=updateX;
+byId('first').onclick=()=>selectStep(0);
+byId('previous').onclick=()=>selectStep(step-1);
+byId('next').onclick=()=>selectStep(step+1);
+byId('last').onclick=()=>selectStep(current.steps.length-1);
+byId('download').onclick=()=>{
+  const link=document.createElement('a');
+  const data=new Blob([JSON.stringify(pair,null,2)+'\n'],{type:'application/json'});
+  const url=URL.createObjectURL(data);
+  link.href=url;link.download='trustcore-examples-'+pad(index)+'-'+pad(other)+'.json';
+  link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+try {
+  step=loadExample(0).steps.length-1;
+  render();byId('lab').hidden=false;
+} catch {
+  byId('error').hidden=false;
+  text('error','This demo needs WebAssembly enabled in your browser. / Salli WebAssembly selaimessa tätä paikallista demoa varten.');
+  byId('examples').hidden=true;byId('lang').disabled=true;
+}
+</script>
+</body>
+</html>
